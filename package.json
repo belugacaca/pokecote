@@ -1,0 +1,12 @@
+{
+  "name": "pokecote",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scan de cartes Pokémon, prix Cardmarket réels et ventes eBay",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "snapshot": "node server.js --snapshot"
+  }
+}
