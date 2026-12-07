@@ -2,5 +2,8 @@
   "name": "pokecote",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
-  "ai": { "binding": "AI" }
+  "ai": { "binding": "AI" },
+  "kv_namespaces": [
+    { "binding": "PREMIUM_KV", "id": "COLLE_ICI_L_ID_DU_KV" }
+  ]
 }
