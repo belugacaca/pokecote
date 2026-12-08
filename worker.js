@@ -118,9 +118,41 @@ async function lookup(url) {
 const VISION_MODELS = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/llava-hf/llava-1.5-7b-hf"];
 const VISION_PROMPT = 'This is a photo of one Pokemon trading card. Read the Pokemon name printed at the top of the card (keep it exactly as written, any language) and the collector number printed at the bottom (like 125/094). Reply with ONLY this JSON and nothing else: {"name":"...","number":"..."}';
 async function vision(request, env) {
-  if (!env.AI) return { error: "ai_off", status: 501 };
   const buf = new Uint8Array(await request.arrayBuffer());
   if (!buf.length || buf.length > 1500000) return { error: "size", status: 413 };
+  if (env.GEMINI_API_KEY) {
+    let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+    for (const gm of ["gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
+      try {
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + gm + ":generateContent", {
+          method: "POST", headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: btoa(bin) } }, { text: VISION_PROMPT }] }], generationConfig: { maxOutputTokens: 200, temperature: 0, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } } }),
+        });
+        if (!r.ok) continue;
+        const d = await r.json(), txt = String(d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].text || ""), m = txt.match(/\{[\s\S]*?\}/);
+        if (!m) continue;
+        const o = JSON.parse(m[0]), name = String(o.name || "").replace(/[^\p{L}\p{N}\s'’.\-♀♂]/gu, "").trim().slice(0, 40), nm = String(o.number || "").match(/\d{1,3}/);
+        if (name) return { name, number: nm ? nm[0] : "", model: gm };
+      } catch (e) { /* modèle suivant */ }
+    }
+  }
+  if (env.ANTHROPIC_API_KEY) {
+    try {
+      let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: "claude-haiku-4-5", max_tokens: 100, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: btoa(bin) } }, { type: "text", text: VISION_PROMPT }] }] }),
+      });
+      if (r.ok) {
+        const d = await r.json(), txt = String(d.content && d.content[0] && d.content[0].text || ""), m = txt.match(/\{[\s\S]*?\}/);
+        if (m) {
+          const o = JSON.parse(m[0]), name = String(o.name || "").replace(/[^\p{L}\p{N}\s'’.\-♀♂]/gu, "").trim().slice(0, 40), nm = String(o.number || "").match(/\d{1,3}/);
+          if (name) return { name, number: nm ? nm[0] : "", model: "claude" };
+        }
+      }
+    } catch (e) { /* on retombe sur l'IA Cloudflare */ }
+  }
+  if (!env.AI) return { error: "ai_off", status: 501 };
   const image = Array.from(buf);
   let last = "";
   for (const model of VISION_MODELS) {
