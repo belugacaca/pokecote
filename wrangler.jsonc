@@ -4,6 +4,6 @@
   "compatibility_date": "2026-12-01",
   "ai": { "binding": "AI" },
   "kv_namespaces": [
-    { "binding": "PREMIUM_KV", "id": "COLLE_ICI_L_ID_DU_KV" }
+    { "binding": "PREMIUM_KV", "id": "88086a2ef0a347058b427e9e28632b15" }
   ]
 }
