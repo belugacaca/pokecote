@@ -265,12 +265,11 @@ p,li{overflow-wrap:anywhere}a{color:var(--blue)}ul{padding-left:20px}
 <nav class="toc"><a href="#mentions">Mentions légales</a><a href="#cgu">Conditions d'utilisation</a><a href="#cgv">Premium (CGV)</a><a href="#privacy">Confidentialité</a><a href="#cookies">Cookies et stockage</a><a href="#data">Sources et marques</a></nav>
 
 <section id="mentions"><h2>1. Mentions légales</h2>
-<p><b>Éditeur du site et de l'application</b> : ${v("LEGAL_NAME", "nom et prénom, ou raison sociale")}<br>
-Statut : ${v("LEGAL_STATUS", "ex. entrepreneur individuel / micro-entreprise")}<br>
-Adresse : ${v("LEGAL_ADDRESS", "adresse postale")}<br>
-SIRET : ${v("LEGAL_SIRET", "numéro SIRET si vous êtes professionnel")}<br>
-E-mail de contact : ${v("LEGAL_EMAIL", "adresse e-mail")}<br>
-<b>Directeur de la publication</b> : ${v("LEGAL_NAME", "nom du directeur de la publication")}</p>
+<p><b>Éditeur du site et de l'application</b> : un particulier, personne physique non professionnelle (entrepreneur individuel non immatriculé). Conformément à l'article 6, III, 2° de la loi n° 2004-575 du 21 juin 2004 (LCEN), son identité complète a été communiquée à l'hébergeur et peut être transmise aux autorités sur demande.<br>
+Localisation : ${env.LEGAL_ADDRESS ? escH(env.LEGAL_ADDRESS) : "71300, France"}<br>
+SIRET : non applicable (éditeur non professionnel)<br>
+E-mail de contact : <a href="mailto:${escH(env.LEGAL_EMAIL || "pikacote.info@gmail.com")}">${escH(env.LEGAL_EMAIL || "pikacote.info@gmail.com")}</a><br>
+<b>Directeur de la publication</b> : ${env.LEGAL_NAME ? escH(env.LEGAL_NAME) : "Maxence"}</p>
 <p><b>Hébergeur</b> : Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis (cloudflare.com).<br>
 <b>Nom de domaine</b> : enregistré auprès de IONOS SARL, 7 place de la Gare, 57200 Sarreguemines, France.</p>
 </section>
@@ -291,7 +290,7 @@ E-mail de contact : ${v("LEGAL_EMAIL", "adresse e-mail")}<br>
 
 <section id="cgv"><h2>3. Offre Premium : conditions de vente</h2>
 <ul>
-<li><b>Prix</b> : 5,96 € par mois (offre de Noël, au lieu de 7,99 €), ${v("LEGAL_TVA", "mention TVA, ex. « TVA non applicable, art. 293 B du CGI » ou « TTC »")}. Le prix affiché est le prix payé, sans frais cachés (hors frais de réseau en cryptomonnaie).</li>
+<li><b>Prix</b> : 5,96 € par mois (offre de Noël, au lieu de 7,99 €). Le prix affiché est le prix final payé, sans frais cachés (hors frais de réseau en cryptomonnaie).</li>
 <li><b>Durée</b> : un mois d'accès à partir de l'activation du code. <b>Sans engagement et sans reconduction automatique</b> : aucun prélèvement n'est fait sans une nouvelle action de votre part.</li>
 <li><b>Paiement</b> : manuel, par PayPal, Litecoin ou Bitcoin, aux adresses indiquées dans l'application. Les paiements en cryptomonnaie sont <b>définitifs et non remboursables par nature</b> ; indiquez le montant au cours du jour et le bon réseau.</li>
 <li><b>Livraison</b> : après réception du paiement, l'éditeur vous envoie un code d'activation personnel à saisir dans l'application, dans un délai raisonnable (généralement sous 48 h).</li>
@@ -299,7 +298,7 @@ E-mail de contact : ${v("LEGAL_EMAIL", "adresse e-mail")}<br>
 <li><b>Appareils</b> : un code est destiné à une personne et à un nombre limité d'appareils. Le partage public d'un code peut entraîner sa révocation sans remboursement.</li>
 <li><b>Droit de rétractation</b> : le Premium est un contenu numérique fourni dès l'activation du code. Conformément à l'article L221-28, 13° du Code de la consommation, en demandant l'activation immédiate vous <b>renoncez à votre droit de rétractation</b> une fois le service pleinement exécuté. Avant d'activer le code, vous pouvez demander un remboursement par e-mail dans un délai de 14 jours.</li>
 <li><b>Remboursement</b> : en cas de service durablement inaccessible par la faute de l'éditeur, un remboursement ou une prolongation équivalente est proposé sur demande.</li>
-<li><b>Réclamations et médiation</b> : écrivez d'abord à l'adresse de contact ci-dessus. À défaut de réponse satisfaisante sous 30 jours, vous pouvez saisir gratuitement le médiateur de la consommation : ${v("LEGAL_MEDIATOR", "nom et coordonnées du médiateur de la consommation")}. Plateforme européenne de règlement en ligne des litiges : ec.europa.eu/consumers/odr.</li>
+<li><b>Réclamations et médiation</b> : écrivez d'abord à l'adresse de contact ci-dessus. Nous cherchons toujours une solution à l'amiable. Plateforme européenne de règlement en ligne des litiges : ec.europa.eu/consumers/odr.</li>
 <li><b>Droit applicable</b> : droit français. Pour un consommateur, les tribunaux compétents sont ceux prévus par la loi.</li>
 </ul></section>
 
@@ -319,7 +318,7 @@ E-mail de contact : ${v("LEGAL_EMAIL", "adresse e-mail")}<br>
 <h3>Destinataires et transferts hors UE</h3>
 <p>Cloudflare, Google, Anthropic (si activé), TCGdex, eBay et PayPal peuvent traiter des données aux États-Unis ou ailleurs, avec des garanties appropriées (clauses contractuelles types ou cadre de protection des données UE-États-Unis selon les cas).</p>
 <h3>Vos droits</h3>
-<p>Vous pouvez demander l'accès, la rectification ou l'effacement de vos données (par exemple la suppression de votre code et de vos appareils), vous opposer à un traitement ou en demander la limitation, en écrivant à ${v("LEGAL_EMAIL", "adresse e-mail")}. Vous pouvez aussi déposer une réclamation auprès de la CNIL (cnil.fr). Le service n'est pas destiné aux enfants de moins de 15 ans sans l'accord d'un parent.</p>
+<p>Vous pouvez demander l'accès, la rectification ou l'effacement de vos données (par exemple la suppression de votre code et de vos appareils), vous opposer à un traitement ou en demander la limitation, en écrivant à ${escH(env.LEGAL_EMAIL || "pikacote.info@gmail.com")}. Vous pouvez aussi déposer une réclamation auprès de la CNIL (cnil.fr). Le service n'est pas destiné aux enfants de moins de 15 ans sans l'accord d'un parent.</p>
 </section>
 
 <section id="cookies"><h2>5. Cookies et stockage local</h2>
@@ -335,7 +334,7 @@ E-mail de contact : ${v("LEGAL_EMAIL", "adresse e-mail")}<br>
 <li>Cartes et personnages Pokémon : © Nintendo / Creatures Inc. / GAME FREAK inc. Utilisation à titre d'information, sans affiliation.</li>
 <li>Les liens vers eBay ou Cardmarket peuvent être des liens d'affiliation : l'éditeur peut toucher une commission, sans coût supplémentaire pour vous.</li>
 </ul>
-<p class="muted">Pour toute question ou demande : ${v("LEGAL_EMAIL", "adresse e-mail")}.</p></section>
+<p class="muted">Pour toute question ou demande : ${escH(env.LEGAL_EMAIL || "pikacote.info@gmail.com")}.</p></section>
 </main></body></html>`;
 }
 
