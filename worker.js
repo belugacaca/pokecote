@@ -158,16 +158,20 @@ async function vision(request, env) {
           const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
           const r = await fetch(base + "/chat/completions", {
             method: "POST", headers: { "authorization": "Bearer " + pkeys[ki], "content-type": "application/json" }, signal: ctl.signal,
-            body: JSON.stringify({ model: pm, max_tokens: 150, temperature: 0, messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64," + btoa(bin) } }, { type: "text", text: VISION_PROMPT }] }] })
+            body: JSON.stringify({ model: pm, stream: false, max_tokens: 150, temperature: 0, messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64," + btoa(bin) } }, { type: "text", text: VISION_PROMPT }] }] })
           });
           clearTimeout(tm);
-          if (!r.ok) { perr = "clé" + (ki + 1) + " " + r.status + " " + (await r.text()).slice(0, 100); continue; }
-          const d = await r.json(), txt = String(d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content || ""), m = txt.match(/\{[\s\S]*?\}/);
-          if (!m) { perr = "clé" + (ki + 1) + " réponse illisible"; continue; }
+          if (!r.ok) { perr += "clé" + (ki + 1) + " " + r.status + " " + (await r.text()).slice(0, 100) + " | "; continue; }
+          const raw = await r.text(); let txt = "";
+          if (/^\s*data:/.test(raw)) {
+            for (const ln of raw.split("\n")) { const s = ln.trim(); if (!s.startsWith("data:")) continue; const j = s.slice(5).trim(); if (!j || j === "[DONE]") continue; try { const c = JSON.parse(j), ch = c.choices && c.choices[0]; txt += String(ch && ((ch.delta && ch.delta.content) || (ch.message && ch.message.content)) || ""); } catch (e2) { /* ligne ignorée */ } }
+          } else { try { const d = JSON.parse(raw), ch = d.choices && d.choices[0]; txt = String(ch && ((ch.message && ch.message.content) || (ch.delta && ch.delta.content)) || ""); } catch (e3) { txt = raw; } }
+          const m = txt.match(/\{[\s\S]*?\}/);
+          if (!m) { perr += "clé" + (ki + 1) + " réponse illisible: " + raw.slice(0, 80) + " | "; continue; }
           const o = JSON.parse(m[0]), name = String(o.name || "").replace(/[^\p{L}\p{N}\s'’.\-♀♂]/gu, "").trim().slice(0, 40), nm = String(o.number || "").match(/(\d{1,3})(?:\s*\/\s*(\d{1,3}))?/);
           if (name) return { name, number: nm ? nm[1] : "", total: nm && nm[2] ? nm[2] : "", lang: /^(fr|en|ja|ko|zh|de|es|it|pt)$/.test(String(o.language || "").toLowerCase()) ? String(o.language).toLowerCase() : "", model: pm };
-          perr = "clé" + (ki + 1) + " nom vide";
-        } catch (e) { perr = "clé" + (ki + 1) + " " + String(e && e.message || e).slice(0, 80); }
+          perr += "clé" + (ki + 1) + " nom vide | ";
+        } catch (e) { perr += "clé" + (ki + 1) + " " + String(e && e.message || e).slice(0, 80) + " | "; }
       }
     }
   }
@@ -192,7 +196,7 @@ async function vision(request, env) {
   let gerr = env.GEMINI_API_KEY ? "" : "pas de clé GEMINI_API_KEY";
   if (env.GEMINI_API_KEY) {
     let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
-    for (const gm of ["gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
+    for (const gm of ["gemini-2.5-flash", "gemini-flash-latest"]) {
       try {
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + gm + ":generateContent", {
           method: "POST", headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" },
