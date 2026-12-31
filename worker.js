@@ -235,6 +235,27 @@ async function vision(request, env) {
   return { error: "vision_failed", detail: ((perr ? "Service: " + perr + " | " : "") + (aerr ? "Claude: " + aerr + " | " : "") + (gerr ? "Gemini: " + gerr + " | " : "") + last).slice(0, 320), status: 502 };
 }
 
+/* ---------- Diagnostic du scan (réservé au créateur : /api/diag?k=MOT_DE_PASSE) ---------- */
+async function diag(env) {
+  const out = { proxy: [], gemini: null, anthropic: !!env.ANTHROPIC_API_KEY };
+  const TINY = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAgACADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDkKKKK8U/TAooooAKKKKACiiigD//Z";
+  const keys = [env.PROXY_API_KEY, env.PROXY_API_KEY2].filter(Boolean);
+  const base = String(env.PROXY_BASE_URL || "https://api.keymerchant.pro/v1").replace(/\/+$/, ""), pm = env.PROXY_MODEL || "claude-sonnet-4-5";
+  out.base = base; out.model = pm; out.keys = keys.length;
+  for (let i = 0; i < keys.length; i++) {
+    const o = { key: i + 1 };
+    const H = { "authorization": "Bearer " + keys[i], "content-type": "application/json" };
+    try { const r = await fetch(base + "/models", { headers: H }); const t = await r.text(); o.models_status = r.status; try { const d = JSON.parse(t); o.models = (d.data || d.models || []).map(x => x.id || x.name || x).slice(0, 60); } catch (e) { o.models_raw = t.slice(0, 200); } } catch (e) { o.models_err = String(e.message || e).slice(0, 100); }
+    try { const r = await fetch(base + "/chat/completions", { method: "POST", headers: H, body: JSON.stringify({ model: pm, stream: false, max_tokens: 200, messages: [{ role: "user", content: "Réponds uniquement : OK" }] }) }); o.text_status = r.status; o.text_raw = (await r.text()).slice(0, 300); } catch (e) { o.text_err = String(e.message || e).slice(0, 100); }
+    try { const r = await fetch(base + "/chat/completions", { method: "POST", headers: H, body: JSON.stringify({ model: pm, stream: false, max_tokens: 300, messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64," + TINY } }, { type: "text", text: "What color is this image? Answer in one word." }] }] }) }); o.image_status = r.status; o.image_raw = (await r.text()).slice(0, 400); } catch (e) { o.image_err = String(e.message || e).slice(0, 100); }
+    out.proxy.push(o);
+  }
+  if (env.GEMINI_API_KEY) {
+    try { const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", { method: "POST", headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: TINY } }, { text: "What color is this image? One word." }] }], generationConfig: { maxOutputTokens: 100, thinkingConfig: { thinkingBudget: 0 } } }) }); out.gemini = { status: r.status, raw: (await r.text()).slice(0, 300) }; } catch (e) { out.gemini = { err: String(e.message || e).slice(0, 100) }; }
+  } else out.gemini = "pas de clé GEMINI_API_KEY";
+  return out;
+}
+
 /* ---------- Adresse unique, ancienne adresse -> nouvelle, traduction de l'interface ---------- */
 const KILL_SW = 'self.addEventListener("install",function(){self.skipWaiting()});self.addEventListener("activate",function(e){e.waitUntil((async function(){try{var ks=await caches.keys();for(var i=0;i<ks.length;i++)await caches.delete(ks[i]);await self.registration.unregister();var cs=await self.clients.matchAll({type:"window"});cs.forEach(function(c){c.navigate("https://CANON/?from=old")})}catch(e){}})())});';
 const MOVE_PAGE = (canon) => '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pikacote</title><p style="font:16px system-ui;padding:24px">Pikacote a changé d\'adresse, redirection…</p><script>var d="https://' + canon + '/?from=old";try{var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(pokecote|pikacote)\\./.test(k)&&!/\\.bg\\./.test(k))o[k]=localStorage.getItem(k)}var s=JSON.stringify(o);if(s.length>2&&s.length<1500000)d+="#mig="+encodeURIComponent(btoa(unescape(encodeURIComponent(s))))}catch(e){}location.replace(d)</script>';
@@ -765,6 +786,7 @@ export default {
       if (request.method === "GET" && url.pathname === "/api/config") return json({ ai: false, ebay: false, adsterraSrc: env.ADSTERRA_SRC || "", noPop: !!env.ADSTERRA_NOPOP, partner: { url: env.GEEKSMANIA_URL || "https://geeksmania.fr/?utm_source=pikacote&utm_medium=partenaire", code: env.GEEKSMANIA_CODE || "PIKACOTE", promo: env.GEEKSMANIA_PROMO || "-5 % sur tout le site, sans minimum d'achat (non cumulable avec un autre code)" } });
       if (request.method === "GET" && url.pathname === "/api/market") return json(await market(url));
       if (request.method === "GET" && url.pathname === "/api/lookup") return json(await lookup(url));
+      if (request.method === "GET" && url.pathname === "/api/diag") { if (!env.PREMIUM_SECRET || url.searchParams.get("k") !== env.PREMIUM_SECRET) return json({ error: "forbidden" }, 403); return json(await diag(env)); }
       if (request.method === "POST" && url.pathname === "/api/vision") { const r = await vision(request, env); return json(r, r.status || 200); }
       if (url.pathname === "/api/identify") return json({ error: "ai_off" }, 501);
       return json({ error: "not_found" }, 404);
