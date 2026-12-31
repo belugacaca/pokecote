@@ -151,11 +151,11 @@ async function vision(request, env) {
   const pkeys = [env.PROXY_API_KEY, env.PROXY_API_KEY2].filter(Boolean);
   if (pkeys.length) {
     let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
-    const base = String(env.PROXY_BASE_URL || "https://api.keymerchant.pro/v1").replace(/\/+$/, ""), pm = env.PROXY_MODEL || "claude-sonnet-4-5";
+    const base = String(env.PROXY_BASE_URL || "https://api.keymerchant.pro/v1").replace(/\/+$/, ""), pms = [env.PROXY_MODEL || "claude-sonnet-5-5", "claude-haiku-5-5"];
     if (/^https:\/\//.test(base)) {
-      for (let ki = 0; ki < pkeys.length; ki++) {
+      for (const pm of pms) for (let ki = 0; ki < pkeys.length; ki++) {
         try {
-          const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
+          const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
           const r = await fetch(base + "/chat/completions", {
             method: "POST", headers: { "authorization": "Bearer " + pkeys[ki], "content-type": "application/json" }, signal: ctl.signal,
             body: JSON.stringify({ model: pm, stream: false, max_tokens: 1200, temperature: 0, messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64," + btoa(bin) } }, { type: "text", text: VISION_PROMPT }] }] })
@@ -196,11 +196,11 @@ async function vision(request, env) {
   let gerr = env.GEMINI_API_KEY ? "" : "pas de clé GEMINI_API_KEY";
   if (env.GEMINI_API_KEY) {
     let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
-    for (const gm of ["gemini-2.5-flash", "gemini-flash-latest"]) {
+    for (const gm of ["gemini-3.5-flash-lite", "gemini-flash-latest"]) {
       try {
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + gm + ":generateContent", {
           method: "POST", headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: btoa(bin) } }, { text: VISION_PROMPT }] }], generationConfig: { maxOutputTokens: 600, temperature: 0, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } } }),
+          body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: btoa(bin) } }, { text: VISION_PROMPT }] }], generationConfig: Object.assign({ maxOutputTokens: 900, temperature: 0, responseMimeType: "application/json" }, /^gemini-3/.test(gm) ? {} : { thinkingConfig: { thinkingBudget: 0 } }) }),
         });
         if (!r.ok) { gerr = gm + " " + r.status + " " + (await r.text()).slice(0, 160); continue; }
         const d = await r.json(), txt = String(d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].text || ""), m = txt.match(/\{[\s\S]*?\}/);
@@ -240,18 +240,23 @@ async function diag(env) {
   const out = { proxy: [], gemini: null, anthropic: !!env.ANTHROPIC_API_KEY };
   const TINY = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAgACADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDkKKKK8U/TAooooAKKKKACiiigD//Z";
   const keys = [env.PROXY_API_KEY, env.PROXY_API_KEY2].filter(Boolean);
-  const base = String(env.PROXY_BASE_URL || "https://api.keymerchant.pro/v1").replace(/\/+$/, ""), pm = env.PROXY_MODEL || "claude-sonnet-4-5";
+  const base = String(env.PROXY_BASE_URL || "https://api.keymerchant.pro/v1").replace(/\/+$/, ""), pm = env.PROXY_MODEL || "claude-sonnet-5-5";
   out.base = base; out.model = pm; out.keys = keys.length;
   for (let i = 0; i < keys.length; i++) {
     const o = { key: i + 1 };
     const H = { "authorization": "Bearer " + keys[i], "content-type": "application/json" };
     try { const r = await fetch(base + "/models", { headers: H }); const t = await r.text(); o.models_status = r.status; try { const d = JSON.parse(t); o.models = (d.data || d.models || []).map(x => x.id || x.name || x).slice(0, 60); } catch (e) { o.models_raw = t.slice(0, 200); } } catch (e) { o.models_err = String(e.message || e).slice(0, 100); }
     try { const r = await fetch(base + "/chat/completions", { method: "POST", headers: H, body: JSON.stringify({ model: pm, stream: false, max_tokens: 200, messages: [{ role: "user", content: "Réponds uniquement : OK" }] }) }); o.text_status = r.status; o.text_raw = (await r.text()).slice(0, 300); } catch (e) { o.text_err = String(e.message || e).slice(0, 100); }
-    try { const r = await fetch(base + "/chat/completions", { method: "POST", headers: H, body: JSON.stringify({ model: pm, stream: false, max_tokens: 300, messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64," + TINY } }, { type: "text", text: "What color is this image? Answer in one word." }] }] }) }); o.image_status = r.status; o.image_raw = (await r.text()).slice(0, 400); } catch (e) { o.image_err = String(e.message || e).slice(0, 100); }
+    o.images = [];
+    for (const mm of [pm, "claude-haiku-5-5", "claude-sonnet-4-6"]) {
+      const t1 = { model: mm };
+      try { const r = await fetch(base + "/chat/completions", { method: "POST", headers: H, body: JSON.stringify({ model: mm, stream: false, max_tokens: 300, messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64," + TINY } }, { type: "text", text: "What color is this image? Answer in one word." }] }] }) }); t1.status = r.status; t1.raw = (await r.text()).slice(0, 220); } catch (e) { t1.err = String(e.message || e).slice(0, 100); }
+      o.images.push(t1);
+    }
     out.proxy.push(o);
   }
   if (env.GEMINI_API_KEY) {
-    try { const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", { method: "POST", headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: TINY } }, { text: "What color is this image? One word." }] }], generationConfig: { maxOutputTokens: 100, thinkingConfig: { thinkingBudget: 0 } } }) }); out.gemini = { status: r.status, raw: (await r.text()).slice(0, 300) }; } catch (e) { out.gemini = { err: String(e.message || e).slice(0, 100) }; }
+    try { const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", { method: "POST", headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: TINY } }, { text: "What color is this image? One word." }] }], generationConfig: { maxOutputTokens: 300 } }) }); out.gemini = { status: r.status, raw: (await r.text()).slice(0, 300) }; } catch (e) { out.gemini = { err: String(e.message || e).slice(0, 100) }; }
   } else out.gemini = "pas de clé GEMINI_API_KEY";
   return out;
 }
