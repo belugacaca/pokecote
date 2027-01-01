@@ -354,7 +354,7 @@ async function visionMulti(request, env) {
 }
 
 /* ---------- Paiement par carte (Stripe Checkout) : le code Premium est livré tout de suite ---------- */
-const stripeReq = (env, path, params) => fetch("https://api.stripe.com/v1" + path, { method: params ? "POST" : "GET", headers: Object.assign({ authorization: "Bearer " + env.STRIPE_SECRET_KEY }, params ? { "content-type": "application/x-www-form-urlencoded" } : {}), body: params ? params.toString() : undefined });
+const stripeReq = (env, path, params, extra) => fetch("https://api.stripe.com/v1" + path, { method: params ? "POST" : "GET", headers: Object.assign({ authorization: "Bearer " + env.STRIPE_SECRET_KEY }, params ? { "content-type": "application/x-www-form-urlencoded" } : {}, extra || {}), body: params ? params.toString() : undefined });
 async function checkoutApi(request, env) {
   if (!env.STRIPE_SECRET_KEY) return json({ error: "not_configured" }, 501);
   if (!env.PREMIUM_SECRET) return json({ error: "not_configured" }, 503);
@@ -363,13 +363,17 @@ async function checkoutApi(request, env) {
   const origin = "https://" + (env.CANONICAL_HOST || "pikacote.com"), cents = Math.max(50, Math.min(99900, Math.floor(+env.PREMIUM_PRICE_CENTS || 596)));
   const p = new URLSearchParams();
   p.set("mode", "payment"); p.set("locale", "fr");
-  p.set("line_items[0][quantity]", "1"); p.set("line_items[0][price_data][currency]", "eur"); p.set("line_items[0][price_data][unit_amount]", String(cents));
-  p.set("line_items[0][price_data][product_data][name]", "Pikacote Premium, 1 mois"); p.set("line_items[0][price_data][product_data][description]", "Accès Premium pendant 30 jours, sans reconduction automatique.");
+  /* STRIPE_PRICE_ID renseigné = mode « Managed Payments » (Stripe vend en tant que marchand officiel et gère TVA, fraude et litiges) : il faut un produit créé dans Stripe. Sinon : prix envoyé directement. */
+  const managed = !!env.STRIPE_PRICE_ID;
+  p.set("line_items[0][quantity]", "1");
+  if (managed) { p.set("line_items[0][price]", String(env.STRIPE_PRICE_ID).slice(0, 80)); p.set("managed_payments[enabled]", "true"); }
+  else { p.set("line_items[0][price_data][currency]", "eur"); p.set("line_items[0][price_data][unit_amount]", String(cents));
+    p.set("line_items[0][price_data][product_data][name]", "Pikacote Premium, 1 mois"); p.set("line_items[0][price_data][product_data][description]", "Accès Premium pendant 30 jours, sans reconduction automatique."); }
   p.set("success_url", origin + "/?paid={CHECKOUT_SESSION_ID}"); p.set("cancel_url", origin + "/?paycancel=1");
   p.set("metadata[days]", "30"); if (dev) { p.set("metadata[dev]", dev); p.set("client_reference_id", dev); }
-  p.set("custom_text[submit][message]", "En payant, vous demandez l'accès immédiat au contenu numérique Premium et vous renoncez à votre droit de rétractation de 14 jours.");
+  if (!managed) p.set("custom_text[submit][message]", "En payant, vous demandez l'accès immédiat au contenu numérique Premium et vous renoncez à votre droit de rétractation de 14 jours.");
   try {
-    const r = await stripeReq(env, "/checkout/sessions", p), d = await r.json();
+    const r = await stripeReq(env, "/checkout/sessions", p, managed ? { "stripe-version": "2025-03-31.basil" } : null), d = await r.json();
     if (!r.ok || !d.url) return json({ error: "stripe", detail: String(d && d.error && d.error.message || r.status).slice(0, 160) }, 502);
     return json({ url: d.url, id: d.id });
   } catch (e) { return json({ error: "stripe", detail: String(e && e.message || e).slice(0, 100) }, 502); }
