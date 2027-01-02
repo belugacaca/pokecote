@@ -7,6 +7,6 @@
     { "binding": "PREMIUM_KV", "id": "88086a2ef0a347058b427e9e28632b15" }
   ],
   "vars": {
-    "STRIPE_PRICE_ID": "price_1UtCgmRvaClDBgC3dk6Zzrev"
+    "STRIPE_PRICE_ID": "price_1UtMxbRvaClDBgC3SHGcE3qs"
   }
 }
