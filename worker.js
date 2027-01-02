@@ -373,8 +373,15 @@ async function checkoutApi(request, env) {
   p.set("metadata[days]", "30"); if (dev) { p.set("metadata[dev]", dev); p.set("client_reference_id", dev); }
   if (!managed) p.set("custom_text[submit][message]", "En payant, vous demandez l'accès immédiat au contenu numérique Premium et vous renoncez à votre droit de rétractation de 14 jours.");
   try {
-    const r = await stripeReq(env, "/checkout/sessions", p, managed ? { "stripe-version": "2025-03-31.basil" } : null), d = await r.json();
-    if (!r.ok || !d.url) return json({ error: "stripe", detail: String(d && d.error && d.error.message || r.status).slice(0, 160) }, 502);
+    const hdr = { "stripe-version": "2025-03-31.basil" };
+    let r = await stripeReq(env, "/checkout/sessions", p, hdr), d = await r.json();
+    /* Managed Payments peut être activé par défaut sur le compte : il refuse alors le texte personnalisé. On réessaie sans lui. */
+    if (!r.ok && /custom_text/i.test(String(d && d.error && d.error.message || ""))) { p.delete("custom_text[submit][message]"); r = await stripeReq(env, "/checkout/sessions", p, hdr); d = await r.json(); }
+    if (!r.ok || !d.url) {
+      let msg = String(d && d.error && d.error.message || r.status).slice(0, 160);
+      if (!managed && /managed payments|price_data|tax_code|product/i.test(msg)) msg = "Managed Payments est actif sur ton compte Stripe : ajoute la variable STRIPE_PRICE_ID (identifiant price_… de ton produit). Détail : " + msg;
+      return json({ error: "stripe", detail: msg.slice(0, 220) }, 502);
+    }
     return json({ url: d.url, id: d.id });
   } catch (e) { return json({ error: "stripe", detail: String(e && e.message || e).slice(0, 100) }, 502); }
 }
